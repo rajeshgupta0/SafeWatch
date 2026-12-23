@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}History{% endblock %}
+{% block main %}
+<div class="page">
+  <div class="head"><h1>History</h1></div>
+  {% if sessions %}
+  <div class="scroll">
+  <table>
+    <thead><tr><th>No.</th><th>Source</th><th>Mode</th><th>Started</th><th>Counted</th><th>Alerts</th><th></th></tr></thead>
+    <tbody>
+    {% for s in sessions %}
+      <tr>
+        <td>{{ s.id }}</td><td class="wrap">{{ s.source }}</td><td>{{ MODES[s.mode].name }}</td><td>{{ s.started_at[:16] }}</td>
+        <td>{% for c in s.counts if c.total is not none or c.went_up is not none %}<div>{{ c.label|capitalize }}{% if c.total is not none %} <b>{{ c.total }}</b>{% endif %}{% if c.went_up is not none %} (up {{ c.went_up }}, down {{ c.went_down }}){% endif %}</div>{% else %}Not counted{% endfor %}</td>
+        <td>{% if s.alerts %}<a href="{{ url_for('alerts', session=s.id) }}">{{ s.alerts }}</a>{% else %}0{% endif %}</td>
+        <td><form method="post" action="{{ url_for('delete', session_id=s.id) }}" onsubmit="return confirm('Delete session {{ s.id }} and its photos?')"><button class="plain">Delete</button></form></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="none">No sessions yet. Start one from Monitor.</p>{% endif %}
+</div>
+{% endblock %}

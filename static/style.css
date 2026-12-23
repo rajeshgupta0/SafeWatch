@@ -1,0 +1,118 @@
+/* Look: Indian highway sign boards (green, white border) and kilometre stones (yellow top). */
+@font-face { font-family: Overpass; font-weight: 400; src: url(fonts/overpass-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: Overpass; font-weight: 600; src: url(fonts/overpass-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: Overpass; font-weight: 800; src: url(fonts/overpass-latin-800-normal.woff2) format("woff2"); }
+
+:root {
+  --green: #00613c;
+  --green-dark: #004a2e;
+  --yellow: #f5c400;
+  --red: #c4281e;
+  --ink: #1d1f1e;
+  --soft: #5a605d;
+  --line: #c9cecb;
+  --road: #e9ecea;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; font: 16px/1.45 Overpass, "Segoe UI", sans-serif; color: var(--ink); background: var(--road); min-height: 100vh; display: flex; flex-direction: column; }
+main { flex: 1; }
+a { color: var(--green); }
+h1 { font-size: 30px; font-weight: 800; margin: 0; }
+h2 { font-size: 18px; font-weight: 600; margin: 0; }
+:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; box-shadow: 0 0 0 2px var(--ink); }
+
+.board { background: var(--green); color: #fff; margin: 12px 12px 0; padding: 12px 20px 9px; border-radius: 10px; box-shadow: inset 0 0 0 3px var(--green), inset 0 0 0 5px #fff; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 36px; }
+.board a { color: #fff; text-decoration: none; }
+.brand { font-size: 26px; font-weight: 800; }
+.board nav { display: flex; gap: 4px; }
+.board nav a { padding: 7px 12px 4px; font-weight: 600; border-radius: 4px; }
+.board nav a:hover { background: var(--green-dark); }
+.board nav a[aria-current] { background: #fff; color: var(--green); }
+
+.desk { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 12px; padding: 12px; align-items: start; }
+.setup { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+fieldset { border: 0; border-bottom: 1px solid var(--line); margin: 0 0 16px; padding: 0 0 14px; }
+legend { font-weight: 600; font-size: 18px; padding: 0; margin-bottom: 8px; }
+.hint { color: var(--soft); font-size: 14px; margin: 8px 0 0; }
+.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.tabs { display: flex; margin-bottom: 10px; }
+.modes input, .tabs input { position: absolute; opacity: 0; }
+.modes span, .tabs span { display: block; border: 1px solid var(--line); padding: 9px 10px 6px; cursor: pointer; }
+.modes span { border-radius: 5px; }
+.tabs label { flex: 1; text-align: center; }
+.tabs label + label span { border-left: 0; }
+.tabs label:first-child span { border-radius: 5px 0 0 5px; }
+.tabs label:last-child span { border-radius: 0 5px 5px 0; }
+.modes span:hover, .tabs span:hover { background: var(--road); }
+.modes :checked + span, .tabs :checked + span { background: var(--ink); border-color: var(--ink); color: #fff; }
+.modes :focus-visible + span, .tabs :focus-visible + span { outline: 3px solid var(--yellow); outline-offset: 1px; }
+.ticks { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
+.ticks.tall { grid-template-columns: 1fr; }
+.ticks label { display: flex; gap: 9px; align-items: center; min-height: 30px; cursor: pointer; }
+.ticks input { width: 18px; height: 18px; accent-color: var(--green); margin: 0 0 3px; flex: none; }
+.row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.row input[type=range] { flex: 1; min-width: 0; accent-color: var(--green); }
+.row select { flex: 1; }
+select, input[type=number], input[name=note] { font: inherit; color: inherit; padding: 8px 8px 5px; border: 1px solid #8b938f; border-radius: 5px; background: #fff; }
+input[type=number] { width: 84px; }
+input[type=file] { font: inherit; font-size: 14px; width: 100%; }
+[data-source] select { width: 100%; }
+button { font: inherit; cursor: pointer; }
+.go { width: 100%; padding: 13px 0 9px; border: 0; border-radius: 5px; background: var(--green); color: #fff; font-size: 18px; font-weight: 600; }
+.go:hover { background: var(--green-dark); }
+.go:disabled { background: #7c8781; cursor: default; }
+.stop { background: var(--red); }
+.stop:hover { background: #9d1e16; }
+.error { color: var(--red); margin: 0 0 12px; font-weight: 600; }
+
+.screen { background: var(--ink); border-radius: 10px 10px 0 0; min-height: 420px; display: grid; place-items: center; overflow: hidden; }
+.screen img { display: block; max-width: 100%; max-height: 70vh; }
+.screen p { color: #d5dad7; text-align: center; padding: 20px; }
+.strip { background: #fff; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 10px 10px; padding: 10px 16px 7px; display: flex; gap: 16px; align-items: center; min-height: 44px; }
+.strip progress { flex: 1; accent-color: var(--green); height: 8px; min-width: 60px; }
+#speed { margin-left: auto; color: var(--soft); font-size: 14px; }
+
+/* one kilometre stone per object */
+.stones { display: flex; flex-wrap: wrap; gap: 14px; margin: 18px 0; }
+.stone { width: 142px; background: #fff; border: 2px solid var(--ink); border-radius: 71px 71px 0 0; overflow: hidden; text-align: center; padding-bottom: 8px; }
+.stone h2 { background: var(--yellow); border-bottom: 2px solid var(--ink); padding: 28px 6px 5px; font-size: 16px; text-transform: capitalize; }
+.stone strong { display: block; font-size: 46px; font-weight: 800; line-height: 1; padding-top: 14px; font-variant-numeric: tabular-nums; }
+.stone small { display: block; font-size: 14px; color: var(--soft); }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-top: 10px; }
+.shots a { background: #fff; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; text-decoration: none; color: inherit; }
+.shots img { width: 100%; aspect-ratio: 16/10; object-fit: cover; display: block; }
+.shots span { display: block; padding: 8px 10px 5px; }
+
+.page { max-width: 1240px; margin: 0 auto; padding: 24px 16px 40px; }
+.head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+.plain { display: inline-block; background: #fff; color: var(--ink); border: 1px solid #8b938f; border-radius: 5px; padding: 8px 14px 5px; text-decoration: none; }
+.plain:hover { border-color: var(--ink); }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); }
+caption { text-align: left; padding-bottom: 8px; color: var(--soft); }
+th, td { text-align: left; padding: 11px 14px 8px; border-bottom: 1px solid var(--line); vertical-align: top; font-variant-numeric: tabular-nums; }
+th { font-weight: 600; border-bottom: 2px solid var(--ink); }
+td form { margin: 0; }
+.wrap { overflow-wrap: anywhere; min-width: 140px; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 22px 0 14px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; padding-bottom: 14px; }
+.card img { width: 100%; aspect-ratio: 16/10; object-fit: contain; background: var(--ink); display: block; }
+.card h2, .card p, .judge, .card input { margin-inline: 14px; }
+.card h2 { margin-top: 12px; }
+.card p { margin-block: 2px 10px; color: var(--soft); font-size: 14px; overflow-wrap: anywhere; }
+.card input { width: calc(100% - 28px); }
+.judge { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+.judge button { border: 1px solid #8b938f; background: #fff; border-radius: 5px; padding: 8px 0 5px; }
+.judge button:hover { border-color: var(--ink); }
+.judge [value=correct][aria-pressed=true] { background: var(--green); border-color: var(--green); color: #fff; }
+.judge [value=wrong][aria-pressed=true] { background: var(--red); border-color: var(--red); color: #fff; }
+.none { color: var(--soft); }
+footer { padding: 14px 20px; color: var(--soft); font-size: 14px; }
+
+@media (max-width: 860px) {
+  .desk { grid-template-columns: minmax(0, 1fr); }
+  .screen { min-height: 240px; }
+  .stone { width: calc(50% - 7px); }
+}

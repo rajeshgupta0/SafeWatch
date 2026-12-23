@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Alerts{% endblock %}
+{% block main %}
+<div class="page">
+  <div class="head">
+    <h1>Alerts</h1>
+    <a class="plain" href="{{ url_for('alerts_csv', kind=kind, status=status, session=session) }}">Download CSV</a>
+  </div>
+
+  {% if summary %}
+  <table class="score">
+    <caption>Mark each alert right or wrong. This table then shows how far the system can be trusted.</caption>
+    <thead><tr><th>Alert</th><th>Raised</th><th>Right</th><th>Wrong</th><th>Right out of reviewed</th></tr></thead>
+    <tbody>
+    {% for row in summary %}{% set seen = row.correct + row.wrong %}
+      <tr><td>{{ ALERTS[row.kind] }}</td><td>{{ row.total }}</td><td>{{ row.correct }}</td><td>{{ row.wrong }}</td>
+        <td>{% if seen %}{{ (100 * row.correct / seen)|round|int }}% of {{ seen }}{% else %}Not reviewed{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  <form class="filters">
+    <select name="kind" aria-label="Alert type"><option value="">All types</option>{% for k, n in ALERTS.items() %}<option value="{{ k }}" {% if k == kind %}selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+    <select name="status" aria-label="Review"><option value="">Any review</option>{% for k, n in [('new', 'Not reviewed'), ('correct', 'Right'), ('wrong', 'Wrong')] %}<option value="{{ k }}" {% if k == status %}selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+    {% if session %}<input type="hidden" name="session" value="{{ session }}"><span>Session {{ session }}</span>{% endif %}
+    <button class="plain">Filter</button>
+    {% if kind or status or session %}<a href="{{ url_for('alerts') }}">Clear</a>{% endif %}
+  </form>
+
+  <div class="cards">
+  {% for a in alerts %}
+    <article class="card" data-id="{{ a.id }}" data-status="{{ a.status }}">
+      <a href="{{ url_for('evidence', name=a.photo) }}"><img loading="lazy" src="{{ url_for('evidence', name=a.photo) }}" alt="{{ ALERTS[a.kind] }} in {{ a.source }}"></a>
+      <h2>{{ ALERTS[a.kind] }}</h2>
+      <p>{{ a.source }}, at {{ a.at_second|clock }}{% if a.confidence %}, model {{ (a.confidence * 100)|round|int }}% sure{% endif %}</p>
+      <div class="judge">
+        <button type="button" value="correct" aria-pressed="{{ 'true' if a.status == 'correct' else 'false' }}">Right</button>
+        <button type="button" value="wrong" aria-pressed="{{ 'true' if a.status == 'wrong' else 'false' }}">Wrong</button>
+      </div>
+      <input name="note" maxlength="200" placeholder="Note" aria-label="Note" value="{{ a.note }}">
+    </article>
+  {% else %}
+    <p class="none">{% if kind or status or session %}Nothing matches this filter.{% else %}No alerts yet. They appear here when a session finds one.{% endif %}</p>
+  {% endfor %}
+  </div>
+</div>
+{% endblock %}
+{% block script %}<script src="{{ url_for('static', filename='alerts.js') }}"></script>{% endblock %}

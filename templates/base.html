@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} | SafeWatch</title>
+  <link rel="icon" href="{{ url_for('static', filename='icon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="board">
+    <a class="brand" href="{{ url_for('monitor') }}">SafeWatch</a>
+    <nav>
+      <a href="{{ url_for('monitor') }}" {% if page == 'monitor' %}aria-current="page"{% endif %}>Monitor</a>
+      <a href="{{ url_for('alerts') }}" {% if page == 'alerts' %}aria-current="page"{% endif %}>Alerts</a>
+      <a href="{{ url_for('history') }}" {% if page == 'history' %}aria-current="page"{% endif %}>History</a>
+    </nav>
+  </header>
+  <main>{% block main %}{% endblock %}</main>
+  <footer>
+    Built on <a href="https://github.com/ryaneditraj/Helmet-and-Triples-Detection-using-Yolov5-and-Yolov8">Helmet and Triples Detection</a>
+    by Ryan Editraj. Open source under AGPL-3.0.
+  </footer>
+  {% block script %}{% endblock %}
+</body>
+</html>

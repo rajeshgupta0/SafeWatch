@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Monitor{% endblock %}
+{% block main %}
+<div class="desk">
+  <form id="setup" class="setup">
+    <fieldset>
+      <legend>What are you watching?</legend>
+      <div class="modes">
+        {% for key, mode in MODES.items() %}
+        <label><input type="radio" name="mode" value="{{ key }}" {% if loop.first %}checked{% endif %}><span>{{ mode.name }}</span></label>
+        {% endfor %}
+      </div>
+      <p id="hint" class="hint"></p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Detect</legend>
+      <div id="objects" class="ticks"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Count and check</legend>
+      <div id="checks" class="ticks tall"></div>
+      <label id="line-row" class="row" hidden>Line position
+        <input type="range" name="line_at" min="10" max="90" value="50"><output>50%</output></label>
+      <label id="limit-row" class="row" hidden>Alert above
+        <input type="number" name="people_limit" min="1" max="1000" value="30"> people</label>
+      <p class="hint">Leave all unticked to only draw boxes.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Source</legend>
+      <div class="tabs">
+        <label><input type="radio" name="source" value="file" checked><span>File</span></label>
+        <label><input type="radio" name="source" value="camera"><span>Camera</span></label>
+        <label><input type="radio" name="source" value="sample"><span>Sample</span></label>
+      </div>
+      <div data-source="file"><input type="file" name="file" aria-label="Video or photo" accept="video/*,image/jpeg,image/png,image/webp,.mkv"></div>
+      <div data-source="camera" hidden><label class="row">Camera number <input type="number" name="camera" min="0" max="10" value="0"></label></div>
+      <div data-source="sample" hidden>
+        <select name="sample" aria-label="Sample photo">{% for s in samples %}<option value="{{ s }}">{{ s[:-4]|replace('-', ' ')|capitalize }}</option>{% endfor %}</select>
+      </div>
+      <label class="row">Model
+        <select name="quality"><option value="accurate">Accurate</option><option value="fast">Fast, misses more</option></select></label>
+    </fieldset>
+
+    <p id="error" class="error" role="alert" hidden></p>
+    <button id="go" class="go">Start</button>
+    <button id="stop" class="go stop" type="button" hidden>Stop</button>
+  </form>
+
+  <section class="view" aria-label="Live view">
+    <div class="screen">
+      <img id="feed" alt="Checked video" hidden>
+      <p id="empty">Choose what to watch, add a video and press Start.<br>No video at hand? Pick Sample under Source.</p>
+    </div>
+    <div class="strip"><span id="message" role="status">Ready</span><progress id="progress" max="100" value="0" hidden></progress><span id="speed"></span></div>
+    <div id="stones" class="stones"></div>
+    <div id="live" hidden>
+      <h2>Alerts in this session</h2>
+      <div id="live-alerts" class="shots"></div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+{% block script %}
+<script>const MODES = {{ MODES|tojson }}, CHECKS = {{ CHECKS|tojson }};</script>
+<script src="{{ url_for('static', filename='monitor.js') }}"></script>
+{% endblock %}
