@@ -6,19 +6,36 @@ import time
 import cv2
 
 from . import config, db
-from .detector import Detector
 from .modes import ALERTS
 
 
+def build_detector(mode, objects, checks, still, settings):
+    """Imported here because loading the models is slow."""
+    if mode == "gym":
+        from .pose import GymCoach
+        return GymCoach(settings["exercise"], checks, still)
+    if mode == "body":
+        from .pose import BodyParts
+        return BodyParts(objects, checks, still)
+    from .detector import Detector
+    return Detector(objects, checks, still=still, line_at=settings["line_at"],
+                    people_limit=settings["people_limit"], fast=settings["fast"])
+
+
 class Runner:
-    def __init__(self):
+    def __init__(self, alarms):
+        self.alarms = alarms
         self.lock = threading.Lock()
         self.new_frame = threading.Condition(self.lock)
         self.stop_asked = threading.Event()
         self.thread = None
         self.picture = None
-        self.state = {"running": False, "session": None, "message": "", "progress": None,
-                      "speed": 0, "numbers": [], "alerts": []}
+        self.detector = None
+        self.state = self.fresh(running=False, session=None, message="", live="")
+
+    @staticmethod
+    def fresh(**values):
+        return {"progress": None, "speed": 0, "numbers": [], "alerts": [], "zone": False, **values}
 
     def snapshot(self):
         with self.lock:
@@ -27,37 +44,44 @@ class Runner:
     def busy(self):
         return self.thread is not None and self.thread.is_alive()
 
-    def start(self, source, name, mode, objects, checks, kind, delete_after=False, **settings):
-        """kind is "photo", "video" or "camera"."""
+    def start(self, job):
+        """job: source, name, mode, objects, checks, kind (photo, video, live), live, delete_after, settings"""
         if self.busy():
             raise RuntimeError("Another session is running. Stop it first.")
-        session_id = db.start_session(name, mode, checks)
+        job["session"] = db.start_session(job["name"], job["mode"], job["checks"])
         self.stop_asked.clear()
+        self.alarms.begin()
         with self.lock:
             self.picture = None
-            self.state = {"running": True, "session": session_id, "message": "Loading the models",
-                          "progress": None, "speed": 0, "numbers": [], "alerts": []}
-        self.thread = threading.Thread(
-            target=self.work, args=(session_id, source, objects, checks, kind, delete_after, settings), daemon=True
-        )
+            self.state = self.fresh(running=True, session=job["session"], message="Loading the models",
+                                    live=job.get("live", ""), zone="zone" in job["checks"])
+        self.thread = threading.Thread(target=self.work, args=(job,), daemon=True)
         self.thread.start()
-        return session_id
+        return job["session"]
 
     def stop(self):
         self.stop_asked.set()
 
-    def work(self, session_id, source, objects, checks, kind, delete_after, settings):
+    def set_zone(self, zone):
+        if self.detector is not None:
+            self.detector.zone = zone
+
+    def work(self, job):
         frames, message = 0, "Finished"
+        source = job["source"]
         try:
-            detector = Detector(objects, checks, still=kind == "photo", **settings)
-            if kind == "photo":
+            self.detector = build_detector(job["mode"], job["objects"], job["checks"], job["kind"] == "photo", job["settings"])
+            if job["kind"] == "photo":
                 image = cv2.imread(str(source))
                 if image is None:
                     raise ValueError("This photo could not be opened.")
-                self.handle(session_id, detector, image, 0)
+                self.handle(job["session"], image, 0)
                 frames = 1
             else:
-                frames = self.read_video(session_id, detector, source, live=kind == "camera")
+                read = self.read_live if job["kind"] == "live" else self.read_video
+                for frame, second in read(source):
+                    self.handle(job["session"], frame, second)
+                    frames += 1
                 if self.stop_asked.is_set():
                     message = "Stopped"
         except ValueError as error:
@@ -65,58 +89,75 @@ class Runner:
         except Exception as error:  # show it on the page, a thread error is easy to miss
             message = f"Stopped by an error: {error}"
         finally:
+            if job["kind"] == "live":
+                source.close()
+            self.detector = None
             with self.lock:
                 numbers = self.state["numbers"]
-            db.finish_session(session_id, frames, numbers)
-            if delete_after:
+            db.finish_session(job["session"], frames, numbers)
+            if job.get("delete_after"):
                 source.unlink(missing_ok=True)
             with self.new_frame:
                 self.state.update(running=False, message=message)
                 self.new_frame.notify_all()
 
-    def read_video(self, session_id, detector, source, live):
-        video = cv2.VideoCapture(source if live else str(source))
+    def read_live(self, camera):
+        began, checked = time.time(), 0
+        while not self.stop_asked.is_set():
+            frame = camera.read()
+            if frame is None:
+                with self.lock:
+                    self.state["message"] = "Waiting for the camera picture"
+                if checked == 0:
+                    began = time.time()
+                continue
+            yield frame, time.time() - began
+            checked += 1
+            self.progress(checked, began)
+
+    def read_video(self, path):
+        video = cv2.VideoCapture(str(path))
         if not video.isOpened():
-            raise ValueError("The camera could not be opened." if live else "This video could not be opened.")
+            raise ValueError("This video could not be opened.")
         fps = video.get(cv2.CAP_PROP_FPS) or 25
-        length = 0 if live else video.get(cv2.CAP_PROP_FRAME_COUNT)
-        index = checked = 0
-        began = time.time()
+        length = video.get(cv2.CAP_PROP_FRAME_COUNT)
+        began, index = time.time(), 0
         try:
             while not self.stop_asked.is_set():
                 ok, frame = video.read()
                 if not ok:
                     if index == 0:
-                        raise ValueError("No picture came from this source.")
-                    break
+                        raise ValueError("No picture came from this video.")
+                    return
                 index += 1
-                if not live and index % config.FRAME_STEP:
+                if index % config.FRAME_STEP:
                     continue
-                checked += 1
-                second = time.time() - began if live else index / fps
-                self.handle(session_id, detector, frame, second)
-                with self.lock:
-                    self.state["speed"] = round(checked / (time.time() - began), 1)
-                    if length > 0:
-                        self.state["progress"] = min(100, round(100 * index / length))
+                yield frame, index / fps
+                self.progress(index // config.FRAME_STEP, began, 100 * index / length if length > 0 else None)
         finally:
             video.release()
-        return checked
 
-    def handle(self, session_id, detector, frame, second):
-        marked, alerts, numbers = detector.process(frame)
+    def progress(self, checked, began, percent=None):
+        with self.lock:
+            self.state["speed"] = round(checked / max(0.001, time.time() - began), 1)
+            self.state["progress"] = None if percent is None else min(100, round(percent))
+
+    def handle(self, session_id, frame, second):
+        marked, alerts, numbers = self.detector.process(frame, second)
+        self.alarms.update(alerts, self.detector.active)
         saved = []
         for alert in alerts:
             photo = f'{session_id}_{alert["kind"]}_{alert["track"]}_{int(second * 1000)}.jpg'
             cv2.imwrite(str(config.EVIDENCE / photo), marked)
-            alert_id = db.add_alert(session_id, alert["kind"], round(second, 1), alert["conf"], photo)
-            saved.append({"id": alert_id, "name": ALERTS[alert["kind"]], "photo": photo, "second": round(second, 1)})
+            alert_id = db.add_alert(session_id, alert["kind"], round(second, 1), alert["conf"], photo, alert["detail"])
+            name = ALERTS[alert["kind"]] + (f': {alert["detail"]}' if alert["detail"] else "")
+            saved.append({"id": alert_id, "name": name, "photo": photo, "second": round(second, 1)})
 
         ok, jpeg = cv2.imencode(".jpg", marked, [cv2.IMWRITE_JPEG_QUALITY, 82])
         with self.new_frame:
             if ok:
                 self.picture = jpeg.tobytes()
-            self.state.update(message="Checking", numbers=numbers, alerts=saved[::-1] + self.state["alerts"])
+            self.state.update(message="Checking", numbers=numbers, alerts=(saved[::-1] + self.state["alerts"])[:50])
             self.new_frame.notify_all()
 
     def stream(self):

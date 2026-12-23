@@ -86,6 +86,11 @@ def heads_of_riders(heads, rider_boxes):
     return kept
 
 
+def in_zone(box, zone):
+    """Uses the bottom middle of the box, where feet or wheels touch the ground."""
+    return contains(zone, ((box[0] + box[2]) / 2, box[3]))
+
+
 def phone_holders(people, phones):
     """People whose box has a phone in it. A phone lying on a far desk is ignored."""
     holders = set()
@@ -110,6 +115,10 @@ class Confirm:
             return False
         self.done.add(key)
         return True
+
+    def active(self, key):
+        """Already confirmed and still going on in the newest frame."""
+        return key in self.done and self.seen[key][-1]
 
     def reset(self, key):
         self.done.discard(key)

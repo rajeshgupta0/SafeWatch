@@ -24,9 +24,23 @@ Three road clips (about 2.5 minutes, camera above the road, riders seen from beh
   mixes up helmets and hair. A stricter limit hides the mistakes but also misses real cases.
 - The clips were also used to choose the limit, so these numbers are not an independent test.
 
+## Gym coach
+
+Run on exercise videos that are not part of this repository.
+
+| Video | Result |
+|---|---|
+| Squat, side view | 4 full reps counted. A fifth was cut off by the end of the video |
+| Squat, front view | 5 reps, and "Go lower" on one shallow rep |
+| Biceps curl with mistakes | 5 reps, 3 without a mistake. Found elbow moving away and back swing |
+| Plank with mistakes | Found hips too low, then hips too high |
+| Someone walking, set to squat | 0 reps, one wrong "Go lower" |
+
+Shoulder press was not tried on a video. The phone page was tested in a browser with a simulated camera.
+
 ## Not tested yet
 
-Live webcam, phone detection on a real classroom or driver video, and night or rain footage.
+A real laptop webcam, a real phone, a real CCTV camera, phone detection on a real classroom or driver video, and night or rain footage.
 
 ## Next step
 

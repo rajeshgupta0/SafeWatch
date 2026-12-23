@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Alarms{% endblock %}
+{% block main %}
+<div class="page">
+  <div class="head"><h1>Alarms</h1><button id="save" class="go small-go">Save</button></div>
+  <p class="hint">Alerts are always saved with a photo. This page decides which ones make a sound, on the laptop and on a connected phone.</p>
+  <p id="saved" role="status" class="hint"></p>
+  <div class="rules">
+  {% for kind, name in ALERTS.items() %}{% set r = rules[kind] %}
+    <fieldset class="rule" data-kind="{{ kind }}">
+      <legend><label><input type="checkbox" name="enabled" {% if r.enabled %}checked{% endif %}> {{ name }}</label></legend>
+      <label>Sound <select name="sound">{% for k, n in sounds.items() %}<option value="{{ k }}" {% if k == r.sound %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+      <label>Volume <input type="range" name="volume" min="0" max="100" step="5" value="{{ r.volume }}"></label>
+      <label>Repeat <select name="repeat">{% for k, n in repeats.items() %}<option value="{{ k }}" {% if k == r.repeat %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+      <label>Speak <input name="say" maxlength="80" value="{{ r.say }}" placeholder="Nothing"></label>
+      <div class="hours"><label>Only from <input type="time" name="from" value="{{ r.from }}"></label><label>to <input type="time" name="to" value="{{ r.to }}"></label></div>
+      {% if kind == 'form' %}<p class="hint">{detail} speaks the mistake, for example Go lower.</p>{% endif %}
+      <button class="plain" type="button">Test</button>
+    </fieldset>
+  {% endfor %}
+  </div>
+  <p class="hint">Repeat works while the problem is still going on. Leave the hours empty for all day. 22:00 to 06:00 works too.</p>
+</div>
+{% endblock %}
+{% block script %}
+<script src="{{ url_for('static', filename='alarm.js') }}"></script>
+<script src="{{ url_for('static', filename='alarms.js') }}"></script>
+{% endblock %}

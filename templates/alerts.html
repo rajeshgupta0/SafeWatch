@@ -32,7 +32,7 @@
   {% for a in alerts %}
     <article class="card" data-id="{{ a.id }}" data-status="{{ a.status }}">
       <a href="{{ url_for('evidence', name=a.photo) }}"><img loading="lazy" src="{{ url_for('evidence', name=a.photo) }}" alt="{{ ALERTS[a.kind] }} in {{ a.source }}"></a>
-      <h2>{{ ALERTS[a.kind] }}</h2>
+      <h2>{{ ALERTS[a.kind] }}{% if a.detail %}: {{ a.detail }}{% endif %}</h2>
       <p>{{ a.source }}, at {{ a.at_second|clock }}{% if a.confidence %}, model {{ (a.confidence * 100)|round|int }}% sure{% endif %}</p>
       <div class="judge">
         <button type="button" value="correct" aria-pressed="{{ 'true' if a.status == 'correct' else 'false' }}">Right</button>

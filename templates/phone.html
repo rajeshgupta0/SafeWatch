@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>SafeWatch phone camera</title>
+  <link rel="icon" href="{{ url_for('static', filename='icon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="phone">
+  <video id="view" autoplay muted playsinline></video>
+  <div class="phone-bar">
+    <p id="state" role="status">Tap to share this camera with your laptop.</p>
+    <p id="count"></p>
+    <button id="share" class="go">Start camera</button>
+    <button id="flip" class="plain" hidden>Switch camera</button>
+  </div>
+  <script src="{{ url_for('static', filename='alarm.js') }}"></script>
+  <script src="{{ url_for('static', filename='phone.js') }}"></script>
+</body>
+</html>

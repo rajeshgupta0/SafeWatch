@@ -10,6 +10,7 @@ DATABASE = DATA / "safewatch.db"
 OBJECT_MODEL = os.environ.get("OBJECT_MODEL", str(ROOT / "models" / "yolov8s.pt"))
 FAST_MODEL = str(ROOT / "models" / "yolov8n.pt")
 HELMET_MODEL = os.environ.get("HELMET_MODEL", str(ROOT / "models" / "helmet.pt"))
+POSE_MODEL = os.environ.get("POSE_MODEL", str(ROOT / "models" / "yolov8n-pose.pt"))
 TRACKER = str(ROOT / "models" / "tracker.yaml")
 
 OBJECT_CONF = 0.30
@@ -24,3 +25,6 @@ COUNT_AFTER_FRAMES = 5  # ignore objects that flash for less than this
 MAX_UPLOAD_MB = 500
 VIDEO_TYPES = {".mp4", ".avi", ".mov", ".mkv", ".webm"}
 PHOTO_TYPES = {".jpg", ".jpeg", ".png", ".webp"}
+
+LYING_SECONDS = 3       # someone tying a shoe should not raise a fall alert
+PHONE_PORT = int(os.environ.get("PHONE_PORT", 5443))

@@ -18,7 +18,7 @@ def alert_id():
     return db.add_alert(session, "no_helmet", 65, 0.8, "test.jpg")
 
 
-@pytest.mark.parametrize("page", ["/", "/alerts", "/history", "/alerts.csv", "/status"])
+@pytest.mark.parametrize("page", ["/", "/alerts", "/history", "/alarms", "/alerts.csv", "/status"])
 def test_pages_open(client, page):
     assert client.get(page).status_code == 200
 

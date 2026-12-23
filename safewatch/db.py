@@ -31,7 +31,18 @@ CREATE TABLE IF NOT EXISTS alerts (
     photo       TEXT NOT NULL,
     created_at  TEXT NOT NULL,
     status      TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'correct', 'wrong')),
-    note        TEXT NOT NULL DEFAULT ''
+    note        TEXT NOT NULL DEFAULT '',
+    detail      TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS alarms (
+    kind        TEXT PRIMARY KEY,
+    enabled     INTEGER NOT NULL,
+    sound       TEXT NOT NULL,
+    volume      INTEGER NOT NULL CHECK (volume BETWEEN 0 AND 100),
+    repeat      INTEGER NOT NULL,
+    say         TEXT NOT NULL,
+    from_time   TEXT NOT NULL,
+    to_time     TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS alerts_by_status ON alerts(status, kind);
 CREATE INDEX IF NOT EXISTS alerts_by_session ON alerts(session_id);
@@ -59,6 +70,9 @@ def setup():
         folder.mkdir(parents=True, exist_ok=True)
     with connect() as con:
         con.executescript(SCHEMA)
+        # databases made by the first version do not have this column
+        if "detail" not in [row["name"] for row in con.execute("PRAGMA table_info(alerts)")]:
+            con.execute("ALTER TABLE alerts ADD COLUMN detail TEXT NOT NULL DEFAULT ''")
         # sessions cut off by a crash or a closed window
         con.execute("UPDATE sessions SET ended_at = started_at WHERE ended_at IS NULL")
 
@@ -80,12 +94,12 @@ def finish_session(session_id, frames, numbers):
         )
 
 
-def add_alert(session_id, kind, at_second, confidence, photo):
+def add_alert(session_id, kind, at_second, confidence, photo, detail=""):
     with connect() as con:
         return con.execute(
-            "INSERT INTO alerts (session_id, kind, at_second, confidence, photo, created_at)"
-            " VALUES (?, ?, ?, ?, ?, ?)",
-            (session_id, kind, at_second, confidence, photo, now()),
+            "INSERT INTO alerts (session_id, kind, at_second, confidence, photo, created_at, detail)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (session_id, kind, at_second, confidence, photo, now(), detail),
         ).lastrowid
 
 
@@ -138,3 +152,19 @@ def delete_session(session_id):
         photos = [r["photo"] for r in con.execute("SELECT photo FROM alerts WHERE session_id = ?", (session_id,))]
         con.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
     return photos
+
+
+def load_alarms():
+    with connect() as con:
+        rows = con.execute("SELECT * FROM alarms").fetchall()
+    return {r["kind"]: {"enabled": r["enabled"], "sound": r["sound"], "volume": r["volume"], "repeat": r["repeat"],
+                        "say": r["say"], "from": r["from_time"], "to": r["to_time"]} for r in rows}
+
+
+def save_alarms(rules):
+    with connect() as con:
+        con.executemany(
+            "INSERT OR REPLACE INTO alarms VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            [(kind, r["enabled"], r["sound"], r["volume"], r["repeat"], r["say"], r["from"], r["to"])
+             for kind, r in rules.items()],
+        )

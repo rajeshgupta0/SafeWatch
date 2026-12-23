@@ -13,7 +13,13 @@
       <p id="hint" class="hint"></p>
     </fieldset>
 
-    <fieldset>
+    <fieldset id="exercise-box" hidden>
+      <legend>Exercise</legend>
+      <select name="exercise" aria-label="Exercise">{% for key, e in EXERCISES.items() %}<option value="{{ key }}" data-view="{{ e.view }}">{{ e.name }}</option>{% endfor %}</select>
+      <p class="hint">Camera: <span id="exercise-view"></span>. Form checks are simple angle rules, not a trainer. Stop if something hurts.</p>
+    </fieldset>
+
+    <fieldset id="objects-box">
       <legend>Detect</legend>
       <div id="objects" class="ticks"></div>
     </fieldset>
@@ -25,22 +31,32 @@
         <input type="range" name="line_at" min="10" max="90" value="50"><output>50%</output></label>
       <label id="limit-row" class="row" hidden>Alert above
         <input type="number" name="people_limit" min="1" max="1000" value="30"> people</label>
-      <p class="hint">Leave all unticked to only draw boxes.</p>
+      <p id="zone-note" class="hint" hidden>After Start, drag a box on the picture to mark the area.</p>
+      <p class="hint">Leave all unticked to only watch.</p>
     </fieldset>
 
     <fieldset>
       <legend>Source</legend>
       <div class="tabs">
-        <label><input type="radio" name="source" value="file" checked><span>File</span></label>
-        <label><input type="radio" name="source" value="camera"><span>Camera</span></label>
-        <label><input type="radio" name="source" value="sample"><span>Sample</span></label>
+        {% for key, name in [('file', 'File'), ('camera', 'Laptop'), ('phone', 'Phone'), ('network', 'CCTV'), ('sample', 'Sample')] %}
+        <label><input type="radio" name="source" value="{{ key }}" {% if loop.first %}checked{% endif %}><span>{{ name }}</span></label>
+        {% endfor %}
       </div>
       <div data-source="file"><input type="file" name="file" aria-label="Video or photo" accept="video/*,image/jpeg,image/png,image/webp,.mkv"></div>
-      <div data-source="camera" hidden><label class="row">Camera number <input type="number" name="camera" min="0" max="10" value="0"></label></div>
+      <div data-source="camera" hidden><label class="row">Camera number <input type="number" name="camera" min="0" max="10" value="0"></label>
+        <p class="hint">0 is the built-in camera. Try 1 for a USB camera.</p></div>
+      <div data-source="phone" hidden>
+        <div id="qr"></div>
+        <p id="phone-state" class="state">Preparing the link</p>
+        <p class="hint">Phone and laptop must be on the same Wi-Fi. The phone warns about the certificate once because this laptop made it: choose Advanced, then Proceed.</p>
+        <a id="phone-url" class="small" hidden></a>
+      </div>
+      <div data-source="network" hidden><input type="text" name="address" aria-label="Camera address" placeholder="rtsp://user:password@192.168.1.20/stream" autocomplete="off">
+        <p class="hint">Works with IP cameras, DVRs and phone apps that give an rtsp or http link.</p></div>
       <div data-source="sample" hidden>
         <select name="sample" aria-label="Sample photo">{% for s in samples %}<option value="{{ s }}">{{ s[:-4]|replace('-', ' ')|capitalize }}</option>{% endfor %}</select>
       </div>
-      <label class="row">Model
+      <label id="model-row" class="row">Model
         <select name="quality"><option value="accurate">Accurate</option><option value="fast">Fast, misses more</option></select></label>
     </fieldset>
 
@@ -51,10 +67,13 @@
 
   <section class="view" aria-label="Live view">
     <div class="screen">
-      <img id="feed" alt="Checked video" hidden>
+      <div id="frame" hidden><img id="feed" alt="Checked video" draggable="false"><div id="drag" hidden></div></div>
       <p id="empty">Choose what to watch, add a video and press Start.<br>No video at hand? Pick Sample under Source.</p>
     </div>
-    <div class="strip"><span id="message" role="status">Ready</span><progress id="progress" max="100" value="0" hidden></progress><span id="speed"></span></div>
+    <div class="strip"><span id="message" role="status">Ready</span><progress id="progress" max="100" value="0" hidden></progress><span id="speed"></span>
+      <button id="clear-zone" class="plain" type="button" hidden>Remove area</button>
+      <button id="mute" class="plain" type="button" aria-pressed="false">Mute alarms</button></div>
+    <div id="alarm" class="alarm" role="alert" hidden></div>
     <div id="stones" class="stones"></div>
     <div id="live" hidden>
       <h2>Alerts in this session</h2>
@@ -65,5 +84,6 @@
 {% endblock %}
 {% block script %}
 <script>const MODES = {{ MODES|tojson }}, CHECKS = {{ CHECKS|tojson }};</script>
+<script src="{{ url_for('static', filename='alarm.js') }}"></script>
 <script src="{{ url_for('static', filename='monitor.js') }}"></script>
 {% endblock %}

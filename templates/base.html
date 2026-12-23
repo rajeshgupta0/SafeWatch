@@ -13,6 +13,7 @@
     <nav>
       <a href="{{ url_for('monitor') }}" {% if page == 'monitor' %}aria-current="page"{% endif %}>Monitor</a>
       <a href="{{ url_for('alerts') }}" {% if page == 'alerts' %}aria-current="page"{% endif %}>Alerts</a>
+      <a href="{{ url_for('alarm_settings') }}" {% if page == 'alarms' %}aria-current="page"{% endif %}>Alarms</a>
       <a href="{{ url_for('history') }}" {% if page == 'history' %}aria-current="page"{% endif %}>History</a>
     </nav>
   </header>

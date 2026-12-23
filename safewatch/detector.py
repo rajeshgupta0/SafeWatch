@@ -3,12 +3,9 @@
 import cv2
 from ultralytics import YOLO
 
-from . import config, rules
+from . import config, draw, rules
 from .modes import classes_needed
 
-INK = (30, 28, 26)
-WHITE = (255, 255, 255)
-RED = (48, 48, 214)
 COLOURS = {
     "motorcycle": (0, 196, 247), "bicycle": (120, 180, 60), "person": (214, 150, 60),
     "car": (90, 140, 0), "bus": (170, 90, 150), "truck": (40, 120, 230),
@@ -34,6 +31,8 @@ class Detector:
         self.confirm = rules.Confirm(need_frames, config.CONFIRM_WINDOW)
         self.unique = rules.UniqueCount(1 if still else config.COUNT_AFTER_FRAMES)
         self.line = None
+        self.zone = None  # set from the page while running, as parts of width and height
+        self.active = set()
 
     def find_objects(self, frame):
         options = dict(classes=self.class_ids, verbose=False)
@@ -69,6 +68,14 @@ class Detector:
             heads.append({"box": box, "conf": conf, "bare": no_helmet and conf >= config.NO_HELMET_CONF})
         return heads
 
+    def raise_alert(self, alerts, kind, track_id, hit, box, conf=None, detail=""):
+        """Save the first time, and note that it is still going on for the alarm."""
+        key = (kind, track_id)
+        if self.confirm.update(key, hit):
+            alerts.append({"kind": kind, "track": track_id, "box": box, "conf": conf, "detail": detail})
+        if self.confirm.active(key):
+            self.active.add(kind)
+
     def check_bikes(self, frame, people, bikes):
         """Returns (alerts, notes). Notes are drawn on the frame, alerts are saved."""
         alerts, notes = [], []
@@ -88,13 +95,12 @@ class Detector:
             if "helmet" in self.checks:
                 if bare:
                     notes.append((bare[0]["box"], "No helmet"))
-                if self.confirm.update(("no_helmet", bike_id), bare):
-                    alerts.append(self.alert("no_helmet", bike_id, zone, max(b["conf"] for b in bare) if bare else None))
+                conf = max((head["conf"] for head in bare), default=None)
+                self.raise_alert(alerts, "no_helmet", bike_id, bare, zone, conf)
             if "triple" in self.checks:
                 if riders >= 3:
                     notes.append((zone, f"{riders} on one bike"))
-                if self.confirm.update(("triple", bike_id), riders >= 3):
-                    alerts.append(self.alert("triple", bike_id, zone))
+                self.raise_alert(alerts, "triple", bike_id, riders >= 3, zone)
         return alerts, notes
 
     def check_phones(self, people, phones):
@@ -104,26 +110,36 @@ class Detector:
             using = person_id in holders
             if using:
                 notes.append((box, "Phone"))
-            if self.confirm.update(("phone", person_id), using):
-                alerts.append(self.alert("phone", person_id, box))
+            self.raise_alert(alerts, "phone", person_id, using, box)
         return alerts, notes
 
     def check_limit(self, people, frame):
         over = len(people) > self.people_limit
         if not over and ("limit", 0) in self.confirm.done:
             self.confirm.reset(("limit", 0))  # ready for the next time it fills up
-        if self.confirm.update(("limit", 0), over):
-            h, w = frame.shape[:2]
-            return [self.alert("limit", 0, (0, 0, w, h))]
-        return []
+        h, w = frame.shape[:2]
+        alerts = []
+        self.raise_alert(alerts, "limit", 0, over, (0, 0, w, h), detail=f"{len(people)} people")
+        return alerts
 
-    @staticmethod
-    def alert(kind, track_id, box, conf=None):
-        return {"kind": kind, "track": track_id, "box": box, "conf": conf}
+    def check_places(self, shown, frame):
+        alerts, notes = [], []
+        h, w = frame.shape[:2]
+        for o in shown:
+            if "seen" in self.checks:
+                self.raise_alert(alerts, "seen", o["id"], True, o["box"], detail=o["label"])
+            if "zone" in self.checks and self.zone:
+                area = (self.zone[0] * w, self.zone[1] * h, self.zone[2] * w, self.zone[3] * h)
+                inside = rules.in_zone(o["box"], area)
+                if inside:
+                    notes.append((o["box"], "In marked area"))
+                self.raise_alert(alerts, "zone", o["id"], inside, o["box"], detail=o["label"])
+        return alerts, notes
 
-    def process(self, frame):
+    def process(self, frame, second=0):
         """Returns the marked frame, the alerts raised on it and the current numbers."""
         h, w = frame.shape[:2]
+        self.active = set()
         found = self.find_objects(frame)
         people = {o["id"]: o["box"] for o in found if o["label"] == "person"}
         bikes = {o["id"]: o["box"] for o in found if o["label"] == "motorcycle"}
@@ -142,6 +158,9 @@ class Detector:
             alerts += self.check_limit(people, frame)
 
         shown = [o for o in found if o["label"] in self.objects]
+        a, n = self.check_places(shown, frame)
+        alerts += a
+        notes += n
         if "line" in self.checks and not self.still:
             if self.line is None:
                 self.line = rules.LineCount(self.line_at * h, margin=0.01 * h)
@@ -157,7 +176,7 @@ class Detector:
         totals = self.unique.totals() if "count" in self.checks else {}
         rows = []
         for name in sorted(self.objects):
-            row = {"label": name, "now": now[name], "total": None, "up": None, "down": None}
+            row = {"label": name, "now": now[name], "total": None, "up": None, "down": None, "lines": []}
             if "count" in self.checks:
                 row["total"] = totals.get(name, 0)
             if self.line:
@@ -167,26 +186,18 @@ class Detector:
 
     def draw(self, frame, shown, notes):
         out = frame.copy()
-        scale = max(0.45, frame.shape[1] / 1900)
-        thick = max(1, round(frame.shape[1] / 640))
+        h, w = out.shape[:2]
+        scale, thick = draw.sizes(out)
         for o in shown:
-            label = o["label"] if self.still else f'{o["label"]} {o["id"]}'
-            self.tag(out, o["box"], label, COLOURS.get(o["label"], INK), scale, thick)
+            text = o["label"] if self.still else f'{o["label"]} {o["id"]}'
+            draw.box(out, o["box"], text, COLOURS.get(o["label"], draw.INK), scale, thick)
         for box, text in notes:
-            self.tag(out, box, text, RED, scale, thick + 1, at_bottom=text.endswith("bike"))
+            draw.box(out, box, text, draw.RED, scale, thick + 1, at_bottom=text.endswith("bike"))
         if self.line:
             y = int(self.line.y)
-            cv2.line(out, (0, y), (out.shape[1], y), WHITE, thick + 2)
-            cv2.line(out, (0, y), (out.shape[1], y), INK, thick)
+            cv2.line(out, (0, y), (w, y), draw.WHITE, thick + 2)
+            cv2.line(out, (0, y), (w, y), draw.INK, thick)
+        if self.zone and "zone" in self.checks:
+            corners = (self.zone[0] * w, self.zone[1] * h, self.zone[2] * w, self.zone[3] * h)
+            draw.box(out, corners, "Marked area", draw.YELLOW, scale, thick + 1)
         return out
-
-    @staticmethod
-    def tag(img, box, text, colour, scale, thick, at_bottom=False):
-        x1, y1, x2, y2 = map(int, box)
-        cv2.rectangle(img, (x1, y1), (x2, y2), colour, thick)
-        (tw, th), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, scale, 1)
-        top = y2 - th - 8 if at_bottom else max(0, y1 - th - 8)
-        cv2.rectangle(img, (x1, top), (x1 + tw + 8, top + th + 8), colour, -1)
-        light = sum(colour) > 420
-        cv2.putText(img, text, (x1 + 4, top + th + 3), cv2.FONT_HERSHEY_SIMPLEX, scale,
-                    INK if light else WHITE, 1, cv2.LINE_AA)

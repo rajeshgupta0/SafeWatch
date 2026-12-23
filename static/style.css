@@ -54,7 +54,7 @@ legend { font-weight: 600; font-size: 18px; padding: 0; margin-bottom: 8px; }
 .row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
 .row input[type=range] { flex: 1; min-width: 0; accent-color: var(--green); }
 .row select { flex: 1; }
-select, input[type=number], input[name=note] { font: inherit; color: inherit; padding: 8px 8px 5px; border: 1px solid #8b938f; border-radius: 5px; background: #fff; }
+select, input[type=number], input[type=text], input[type=time], input[name=note], input[name=say] { font: inherit; color: inherit; padding: 8px 8px 5px; border: 1px solid #8b938f; border-radius: 5px; background: #fff; }
 input[type=number] { width: 84px; }
 input[type=file] { font: inherit; font-size: 14px; width: 100%; }
 [data-source] select { width: 100%; }
@@ -68,6 +68,9 @@ button { font: inherit; cursor: pointer; }
 
 .screen { background: var(--ink); border-radius: 10px 10px 0 0; min-height: 420px; display: grid; place-items: center; overflow: hidden; }
 .screen img { display: block; max-width: 100%; max-height: 70vh; }
+#frame { position: relative; line-height: 0; }
+#frame.markable { cursor: crosshair; touch-action: none; user-select: none; }
+#drag { position: absolute; border: 3px solid var(--yellow); background: rgb(245 196 0 / .2); pointer-events: none; }
 .screen p { color: #d5dad7; text-align: center; padding: 20px; }
 .strip { background: #fff; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 10px 10px; padding: 10px 16px 7px; display: flex; gap: 16px; align-items: center; min-height: 44px; }
 .strip progress { flex: 1; accent-color: var(--green); height: 8px; min-width: 60px; }
@@ -116,3 +119,33 @@ footer { padding: 14px 20px; color: var(--soft); font-size: 14px; }
   .screen { min-height: 240px; }
   .stone { width: calc(50% - 7px); }
 }
+
+/* sources, alarms and the phone page */
+.tabs span { padding-inline: 4px; font-size: 15px; }
+[name=address], [name=exercise] { width: 100%; }
+#qr { text-align: center; }
+#qr svg { width: 210px; height: 210px; }
+.state { margin: 4px 0; font-weight: 600; }
+.state.ok { color: var(--green); }
+.small { font-size: 14px; overflow-wrap: anywhere; }
+.strip { flex-wrap: wrap; }
+.strip .plain { padding: 5px 10px 2px; font-size: 14px; }
+.strip .plain[aria-pressed=true] { background: var(--ink); color: #fff; }
+.alarm { margin-top: 10px; background: var(--red); color: #fff; font-size: 24px; font-weight: 800; padding: 14px 18px 9px; border-radius: 8px; }
+.small-go { width: auto; padding: 10px 30px 6px; }
+.rules { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; margin: 16px 0; }
+.rule { background: #fff; border: 1px solid var(--line); border-radius: 8px; margin: 0; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.rule legend { float: left; width: 100%; }
+.rule legend label { display: flex; align-items: center; gap: 9px; }
+.rule legend input { width: 18px; height: 18px; accent-color: var(--green); margin: 0 0 3px; }
+.rule > label { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; }
+.rule .hint { margin: 0; }
+.rule .hours { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.rule .plain { align-self: flex-start; margin-top: auto; }
+.rule [type=range] { accent-color: var(--green); }
+.phone { background: var(--ink); height: 100dvh; overflow: hidden; }
+.phone video { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
+.phone-bar { background: #fff; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); border-top: 6px solid var(--yellow); display: grid; gap: 8px; }
+.phone-bar p { margin: 0; }
+.phone-bar .hot { color: var(--red); font-size: 24px; font-weight: 800; }
+#count { color: var(--soft); text-transform: capitalize; }
